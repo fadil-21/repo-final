@@ -396,3 +396,32 @@
     min-height: auto;
   }
 }
+
+.auth-card-tall {
+  height: auto;
+  min-height: 590px;
+}
+
+.auth-full {
+  width: 100%;
+  justify-content: center;
+}
+
+.auth-inline-link {
+  margin-top: 14px;
+  background: none;
+  border: none;
+  color: var(--teal);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+
+.reset-card {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(196, 207, 222, 0.72);
+  background: rgba(248, 251, 255, 0.8);
+}

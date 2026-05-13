@@ -1,50 +1,62 @@
 const express = require('express');
-const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
-const { verifyFirebaseToken } = require('../config/firebaseAdmin');
+const Hospital = require('../models/Hospital');
+
+const router = express.Router();
 
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '7d' });
 
 const buildAuthResponse = async (user) => {
+  const populatedUser = await User.findById(user._id).select('-password').populate('hospitalId', 'name address pincode');
   let doctorProfile = null;
-  if (user.role === 'doctor') {
-    doctorProfile = await Doctor.findOne({ email: user.email });
+
+  if (populatedUser.role === 'doctor') {
+    doctorProfile = await Doctor.findOne({ userId: populatedUser._id }).populate('hospitalId', 'name address pincode');
     if (!doctorProfile) throw new Error('Doctor profile not found');
   }
 
   return {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    phone: user.phone,
-    doctorId: doctorProfile?._id,
-    token: generateToken(user._id)
+    _id: populatedUser._id,
+    name: populatedUser.name,
+    email: populatedUser.email,
+    role: populatedUser.role,
+    phone: populatedUser.phone,
+    hospital: populatedUser.hospitalId || doctorProfile?.hospitalId || null,
+    doctorId: doctorProfile?._id || populatedUser.doctorProfileId || null,
+    doctorUserId: populatedUser.doctorUserId || doctorProfile?.doctorUserId || null,
+    token: generateToken(populatedUser._id)
   };
 };
 
-// POST /api/auth/register
+const formatDobPassword = (dob) => {
+  const dateStr = new Date(dob).toISOString().slice(0, 10);
+  const [year, month, day] = dateStr.split('-');
+  return `${day}${month}${year}`;
+};
+
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, phone, dateOfBirth } = req.body;
-    if (!name || !email || !password) return res.status(400).json({ message: 'All fields required' });
+    const { name, email, password, phone, dateOfBirth, gender } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Name, email, and password are required' });
+    }
 
-    const exists = await User.findOne({ email });
+    const exists = await User.findOne({ email: String(email).toLowerCase() });
     if (exists) return res.status(400).json({ message: 'Email already registered' });
 
     const hashed = await bcrypt.hash(password, 10);
     const user = await User.create({
       name,
-      email,
+      email: String(email).toLowerCase(),
       password: hashed,
-      authProvider: 'local',
       role: 'patient',
-      phone,
-      dateOfBirth
+      phone: phone || '',
+      dateOfBirth: dateOfBirth || null,
+      gender: gender || 'other'
     });
 
     res.status(201).json(await buildAuthResponse(user));
@@ -53,16 +65,50 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// POST /api/auth/login
+router.post('/admin/register', async (req, res) => {
+  try {
+    const { hospitalName, hospitalAddress, pincode, adminName, email, password } = req.body;
+    if (!hospitalName || !hospitalAddress || !pincode || !adminName || !email || !password) {
+      return res.status(400).json({ message: 'All registration fields are required' });
+    }
+
+    const normalizedEmail = String(email).toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) return res.status(400).json({ message: 'Email already registered' });
+
+    const hospital = await Hospital.create({
+      name: hospitalName,
+      address: hospitalAddress,
+      pincode,
+      adminName,
+      adminEmail: normalizedEmail
+    });
+
+    const hashed = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name: adminName,
+      email: normalizedEmail,
+      password: hashed,
+      role: 'admin',
+      hospitalId: hospital._id
+    });
+
+    res.status(201).json(await buildAuthResponse(user));
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 router.post('/login', async (req, res) => {
   try {
     const { email, password, role } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
-
-    if (user.authProvider !== 'local') {
-      return res.status(400).json({ message: `Use ${user.authProvider} login for this account` });
+    let user;
+    if (role === 'doctor') {
+      user = await User.findOne({ doctorUserId: email });
+    } else {
+      user = await User.findOne({ email: String(email).toLowerCase() });
     }
+    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
 
     const match = await bcrypt.compare(password, user.password);
     if (!match) return res.status(401).json({ message: 'Invalid credentials' });
@@ -77,98 +123,33 @@ router.post('/login', async (req, res) => {
   }
 });
 
-const OAUTH_DENIED_FOR_STAFF_MESSAGE =
-  'Google and phone sign-in are for patients only. Use email and password on the Doctor or Admin tab.';
-
-// POST /api/auth/firebase/google
-router.post('/firebase/google', async (req, res) => {
+router.post('/doctor/reset-password', async (req, res) => {
   try {
-    const { idToken, role = 'patient' } = req.body;
-    if (!idToken) return res.status(400).json({ message: 'Firebase token is required' });
-
-    const decoded = await verifyFirebaseToken(idToken);
-    if (!decoded.email) return res.status(400).json({ message: 'Google account email not found' });
-
-    if (role !== 'patient') {
-      return res.status(403).json({ message: OAUTH_DENIED_FOR_STAFF_MESSAGE });
+    const { doctorUserId, dateOfBirth, newPassword } = req.body;
+    if (!doctorUserId || !dateOfBirth || !newPassword) {
+      return res.status(400).json({ message: 'Doctor user ID, DOB, and new password are required' });
     }
 
-    let user = await User.findOne({
-      $or: [{ firebaseUid: decoded.uid }, { email: decoded.email.toLowerCase() }]
+    const doctor = await Doctor.findOne({ doctorUserId });
+    if (!doctor) return res.status(404).json({ message: 'Doctor profile not found' });
+
+    const expectedDob = new Date(doctor.dateOfBirth).toISOString().slice(0, 10);
+    if (expectedDob !== dateOfBirth) {
+      return res.status(400).json({ message: 'DOB verification failed' });
+    }
+
+    const doctorUser = await User.findById(doctor.userId);
+    if (!doctorUser) return res.status(404).json({ message: 'Doctor login account not found' });
+
+    doctorUser.password = await bcrypt.hash(newPassword, 10);
+    await doctorUser.save();
+
+    res.json({
+      message: 'Password reset successful',
+      defaultPasswordHint: formatDobPassword(doctor.dateOfBirth)
     });
-
-    if (!user) {
-      user = await User.create({
-        name: decoded.name || decoded.email.split('@')[0],
-        email: decoded.email.toLowerCase(),
-        role: 'patient',
-        phone: decoded.phone_number || '',
-        firebaseUid: decoded.uid,
-        authProvider: 'google'
-      });
-    } else {
-      user.firebaseUid = user.firebaseUid || decoded.uid;
-      user.authProvider = 'google';
-      user.name = user.name || decoded.name || user.email.split('@')[0];
-      if (!user.phone && decoded.phone_number) user.phone = decoded.phone_number;
-      await user.save();
-    }
-
-    if (user.role !== 'patient') {
-      return res.status(403).json({ message: OAUTH_DENIED_FOR_STAFF_MESSAGE });
-    }
-
-    res.json(await buildAuthResponse(user));
   } catch (err) {
-    const status = err.message === 'Doctor profile not found' ? 403 : err.statusCode || 401;
-    res.status(status).json({ message: err.message || 'Google login failed' });
-  }
-});
-
-// POST /api/auth/firebase/phone
-router.post('/firebase/phone', async (req, res) => {
-  try {
-    const { idToken, role = 'patient', name = '' } = req.body;
-    if (!idToken) return res.status(400).json({ message: 'Firebase token is required' });
-
-    const decoded = await verifyFirebaseToken(idToken);
-    if (!decoded.phone_number) return res.status(400).json({ message: 'Phone number not found in token' });
-
-    if (role !== 'patient') {
-      return res.status(403).json({ message: OAUTH_DENIED_FOR_STAFF_MESSAGE });
-    }
-
-    const syntheticEmail = decoded.email || `${decoded.uid}@phone.local`;
-
-    let user = await User.findOne({
-      $or: [{ firebaseUid: decoded.uid }, { phone: decoded.phone_number }, { email: syntheticEmail.toLowerCase() }]
-    });
-
-    if (!user) {
-      user = await User.create({
-        name: name || 'Phone User',
-        email: syntheticEmail.toLowerCase(),
-        role: 'patient',
-        phone: decoded.phone_number,
-        firebaseUid: decoded.uid,
-        authProvider: 'phone'
-      });
-    } else {
-      user.firebaseUid = user.firebaseUid || decoded.uid;
-      user.authProvider = 'phone';
-      user.phone = decoded.phone_number;
-      if (name && !user.name) user.name = name;
-      await user.save();
-    }
-
-    if (user.role !== 'patient') {
-      return res.status(403).json({ message: OAUTH_DENIED_FOR_STAFF_MESSAGE });
-    }
-
-    res.json(await buildAuthResponse(user));
-  } catch (err) {
-    const status = err.message === 'Doctor profile not found' ? 403 : err.statusCode || 401;
-    res.status(status).json({ message: err.message || 'Phone login failed' });
+    res.status(500).json({ message: err.message });
   }
 });
 

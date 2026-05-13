@@ -1,59 +1,53 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import API from '../utils/api';
 import './Dashboard.css';
 
 export default function AdminAppointments() {
   const [appointments, setAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ status: '', date: '' });
-  const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({ pages: 1, total: 0 });
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [loading, setLoading] = useState(true);
 
-  const fetchAppointments = useCallback(async (p = 1) => {
+  const fetchAppointments = async (page = 1) => {
     setLoading(true);
-    try {
-      const params = new URLSearchParams({ page: p, limit: 10 });
-      if (filters.status) params.set('status', filters.status);
-      if (filters.date) params.set('date', filters.date);
-      const { data } = await API.get(`/appointments?${params}`);
-      setAppointments(data.appointments);
-      setPagination({ pages: data.pages, total: data.total });
-      setPage(p);
-    } catch (err) { console.error(err); }
-    finally { setLoading(false); }
-  }, [filters]);
+    const params = new URLSearchParams({ page, limit: 10 });
+    if (filters.status) params.set('status', filters.status);
+    if (filters.date) params.set('date', filters.date);
+    const { data } = await API.get(`/appointments?${params.toString()}`);
+    setAppointments(data.appointments);
+    setPagination({ page: data.page, pages: data.pages, total: data.total });
+    setLoading(false);
+  };
 
-  useEffect(() => { fetchAppointments(1); }, [fetchAppointments]);
+  useEffect(() => { fetchAppointments(1); }, [filters.status, filters.date]);
 
   return (
     <div className="page-wrap">
       <div className="page-header">
-        <h1>All Appointments</h1>
-        <p>{pagination.total} total appointments</p>
+        <h1>Hospital appointments</h1>
+        <p>{pagination.total} appointments in your hospital scope</p>
       </div>
 
-      <div className="filters-bar" style={{ marginBottom: 20 }}>
+      <div className="filters-bar">
         <div className="form-group">
           <label>Status</label>
-          <select className="form-control" value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}>
+          <select className="form-control" value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
             <option value="">All</option>
             <option value="pending">Pending</option>
             <option value="accepted">Accepted</option>
-            <option value="booked">Booked</option>
-            <option value="cancelled">Cancelled</option>
             <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
           </select>
         </div>
         <div className="form-group">
           <label>Date</label>
-          <input className="form-control" type="date" value={filters.date} onChange={e => setFilters({ ...filters, date: e.target.value })} />
+          <input className="form-control" type="date" value={filters.date} onChange={(event) => setFilters({ ...filters, date: event.target.value })} />
         </div>
-        <button className="btn btn-secondary" onClick={() => setFilters({ status: '', date: '' })}>Clear</button>
       </div>
 
       <div className="card">
         {loading ? (
-          <div style={{ padding: 60, textAlign: 'center' }}><div className="pulse-loader" style={{ margin: '0 auto' }}></div></div>
+          <div className="center-pad"><div className="pulse-loader"></div></div>
         ) : (
           <div className="table-wrap">
             <table>
@@ -62,26 +56,26 @@ export default function AdminAppointments() {
                   <th>Patient</th>
                   <th>Doctor</th>
                   <th>Date</th>
-                  <th>Time</th>
+                  <th>Fee</th>
+                  <th>Payment</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {appointments.length === 0 ? (
-                  <tr><td colSpan={5} style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>No appointments found</td></tr>
-                ) : appointments.map(a => (
-                  <tr key={a._id}>
+                {appointments.map((appointment) => (
+                  <tr key={appointment._id}>
                     <td>
-                      <div style={{ fontWeight: 500 }}>{a.patientId?.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{a.patientId?.email}</div>
+                      <div style={{ fontWeight: 600 }}>{appointment.patientId?.name}</div>
+                      <div className="table-sub">{appointment.patientId?.email}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 500 }}>Dr. {a.doctorId?.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{a.doctorId?.specialization}</div>
+                      <div style={{ fontWeight: 600 }}>Dr. {appointment.doctorId?.name}</div>
+                      <div className="table-sub">{appointment.doctorId?.specialization}</div>
                     </td>
-                    <td>{a.date}</td>
-                    <td>{a.time}</td>
-                    <td><span className={`badge badge-${a.status}`}>{a.status}</span></td>
+                    <td>{appointment.date} - {appointment.time}</td>
+                    <td>Rs. {appointment.consultationFee}</td>
+                    <td>{appointment.paymentStatus}</td>
+                    <td><span className={`badge badge-${appointment.status}`}>{appointment.status}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -89,16 +83,6 @@ export default function AdminAppointments() {
           </div>
         )}
       </div>
-
-      {pagination.pages > 1 && (
-        <div className="pagination">
-          <button className="page-btn" disabled={page === 1} onClick={() => fetchAppointments(page - 1)}>‹</button>
-          {Array.from({ length: pagination.pages }, (_, i) => i + 1).map(p => (
-            <button key={p} className={`page-btn ${p === page ? 'active' : ''}`} onClick={() => fetchAppointments(p)}>{p}</button>
-          ))}
-          <button className="page-btn" disabled={page === pagination.pages} onClick={() => fetchAppointments(page + 1)}>›</button>
-        </div>
-      )}
     </div>
   );
 }

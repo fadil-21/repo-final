@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Icon from '../components/Icon';
@@ -7,26 +7,11 @@ import './Home.css';
 export default function Home() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [liked, setLiked] = useState(false);
-  
-  const handleHeartClick = (e) => {
-    e.preventDefault();
-    setLiked(true);
-    setTimeout(() => setLiked(false), 800);
-  };
 
   const roleHome = {
     patient: '/dashboard',
     doctor: '/doctor',
-    admin: '/admin',
-  };
-
-  const handleAction = () => {
-    if (user) {
-      navigate(roleHome[user.role] || '/dashboard');
-    } else {
-      navigate('/login');
-    }
+    admin: '/admin'
   };
 
   return (
@@ -34,17 +19,17 @@ export default function Home() {
       <nav className="home-nav">
         <div className="home-nav-inner">
           <Link to="/" className="apple-brand">
-            <span className={`brand-icon-wrapper ${liked ? 'heart-pop' : ''}`} onClick={handleHeartClick}>
+            <span className="brand-icon-wrapper">
               <Icon name="heart" size={18} className="heart-icon" />
             </span>
-            <span className="brand-text-hover">MediBook</span>
+            <span className="brand-text-hover">PulseCare Nexus</span>
           </Link>
           <div className="home-nav-links">
-            <a href="#services">Services</a>
-            <a href="#how-it-works">How it works</a>
-            <a href="#why-us">Why us</a>
-            <button className="home-nav-btn" onClick={handleAction}>
-              {user ? 'Go to Dashboard' : 'Login'}
+            <a href="#modules">Modules</a>
+            <a href="#features">Features</a>
+            <a href="#security">Security</a>
+            <button className="home-nav-btn" onClick={() => navigate(user ? roleHome[user.role] : '/login/patient')}>
+              {user ? 'Open Dashboard' : 'Login'}
             </button>
           </div>
         </div>
@@ -53,133 +38,134 @@ export default function Home() {
       <main>
         <section className="hero">
           <div className="hero-content">
-            <p className="hero-kicker">MediBook Care Platform</p>
-            <h1>Book care with confidence.</h1>
+            <p className="hero-kicker">Future-ready hospital operations</p>
+            <h1>One intelligent healthcare platform for patients, doctors, and hospitals.</h1>
             <p className="hero-subtitle">
-              A premium appointment experience for patients, doctors, and clinics.
-              Find trusted specialists, reserve visits, and manage every booking from one polished dashboard.
+              Search specialists across hospitals, book fee-transparent consultations, manage doctor operations, track revenue analytics,
+              and guide patients with an AI assistant that supports voice interaction.
             </p>
             <div className="hero-actions">
-              <button className="btn btn-primary btn-lg" onClick={handleAction}>
-                {user ? 'Open Dashboard' : 'Book Appointment'}
+              <button className="btn btn-primary btn-lg" onClick={() => navigate(user ? roleHome[user.role] : '/register/patient')}>
+                {user ? 'Continue' : 'Start as Patient'}
               </button>
-              {!user && <Link to="/register" className="btn btn-secondary btn-lg">Create Account</Link>}
+              <Link to="/register/admin" className="btn btn-secondary btn-lg">Register Hospital Admin</Link>
             </div>
             <div className="hero-highlights">
-              <span>Same-day bookings</span>
-              <span>Verified doctors</span>
-              <span>Private and secure</span>
+              <span>Multi-hospital isolation</span>
+              <span>Heart-based doctor ratings</span>
+              <span>AI chat and voice assistance</span>
             </div>
           </div>
-          <div className="hero-visual" aria-label="MediBook appointment preview">
+
+          <div className="hero-visual">
             <img src="/portal-hero.png" alt="" />
             <div className="hero-visual-card hero-visual-card-top">
               <span className="status-dot"></span>
               <div>
-                <strong>Cardiology visit confirmed</strong>
-                <span>Today, 10:30 AM</span>
+                <strong>Doctor analytics live</strong>
+                <span>Daily, monthly, and total revenue</span>
               </div>
             </div>
             <div className="hero-visual-card hero-visual-card-bottom">
-              <div className="mini-avatar">P</div>
+              <div className="mini-avatar">AI</div>
               <div>
-                <strong>Priya Sharma</strong>
-                <span>Verified specialist</span>
+                <strong>Voice-enabled care assistant</strong>
+                <span>Booking guidance in multiple languages</span>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="metrics-strip" aria-label="MediBook platform metrics">
+        <section className="metrics-strip">
           <div>
-            <strong>250+</strong>
-            <span>Qualified specialists</span>
+            <strong>3 Roles</strong>
+            <span>Patient, Doctor, and Admin portals</span>
           </div>
           <div>
-            <strong>18k+</strong>
-            <span>Appointments completed</span>
+            <strong>1 Platform</strong>
+            <span>Shared system with isolated hospital control</span>
           </div>
           <div>
-            <strong>4.9 / 5</strong>
-            <span>Patient satisfaction</span>
+            <strong>24/7</strong>
+            <span>AI support for navigation and booking help</span>
           </div>
         </section>
 
-        <section id="services" className="section">
+        <section id="modules" className="section">
           <div className="section-heading">
-            <h2>Everything you need for modern appointments</h2>
-            <p>Designed for patients, doctors, and administrators to stay connected.</p>
+            <h2>Purpose-built modules for every healthcare stakeholder</h2>
+            <p>From first booking to doctor revenue tracking, every workflow stays clear, secure, and fast.</p>
           </div>
           <div className="services-grid">
             <article className="card service-card">
-              <h3>Discover Specialists</h3>
-              <p>Find doctors by specialty and view complete profile details before booking.</p>
+              <h3>Patient experience</h3>
+              <p>Search doctors, compare hospitals, view consultation fees, book appointments, and rate visits with hearts.</p>
             </article>
             <article className="card service-card">
-              <h3>Easy Scheduling</h3>
-              <p>Choose available slots and confirm appointments quickly without phone calls.</p>
+              <h3>Doctor workspace</h3>
+              <p>Manage timings, review patient requests, complete visits, and watch earnings update across daily and monthly views.</p>
             </article>
             <article className="card service-card">
-              <h3>Appointment Tracking</h3>
-              <p>Review upcoming and past bookings, including status updates from doctors.</p>
+              <h3>Hospital admin center</h3>
+              <p>Add doctors with generated IDs, manage staff for one hospital, and inspect appointment and revenue analytics securely.</p>
             </article>
           </div>
         </section>
 
-        <section id="how-it-works" className="section section-alt">
+        <section id="features" className="section section-alt">
           <div className="section-heading">
-            <h2>How MediBook works</h2>
+            <h2>Modern features that make the platform feel truly alive</h2>
           </div>
           <div className="steps-grid">
             <article className="step-card">
               <span>01</span>
-              <h3>Create your account</h3>
-              <p>Sign up once and keep your details ready for every appointment.</p>
+              <h3>AI assistant + voice</h3>
+              <p>Patients can ask hospital or booking questions, use the microphone, and hear spoken replies back.</p>
             </article>
             <article className="step-card">
               <span>02</span>
-              <h3>Select your doctor</h3>
-              <p>Compare profiles, specialties, and availability to choose the best fit.</p>
+              <h3>Revenue intelligence</h3>
+              <p>Admins and doctors see performance through daily, monthly, and overall earnings tied to consultation fees.</p>
             </article>
             <article className="step-card">
               <span>03</span>
-              <h3>Book and manage visits</h3>
-              <p>Confirm your slot and manage changes from your personal dashboard.</p>
+              <h3>Responsive futuristic UI</h3>
+              <p>Animated, glassy dashboards and card systems keep the product polished across desktop and mobile.</p>
             </article>
           </div>
         </section>
 
-        <section id="why-us" className="section">
+        <section id="security" className="section">
           <div className="section-heading">
-            <h2>Why patients trust us</h2>
+            <h2>Security and scale are built into the foundation</h2>
           </div>
           <div className="trust-grid">
             <article className="trust-item card">
-              <h3>Reliable Platform</h3>
-              <p>Fast booking flow and dependable dashboard performance across devices.</p>
+              <h3>Email and password only</h3>
+              <p>Google login and phone login are removed entirely to keep authentication simple and controlled.</p>
             </article>
             <article className="trust-item card">
-              <h3>Professional Standards</h3>
-              <p>Doctor profiles are structured for clarity and informed patient decisions.</p>
+              <h3>Hospital data isolation</h3>
+              <p>Each admin only works with doctors, appointments, and patients connected to their own hospital scope.</p>
             </article>
             <article className="trust-item card">
-              <h3>Secure Access</h3>
-              <p>Role-based access keeps patient, doctor, and admin workflows protected.</p>
+              <h3>Role-based access</h3>
+              <p>Patients, doctors, and admins each get a separate interface backed by protected API access rules.</p>
             </article>
           </div>
         </section>
 
         <section className="final-cta">
-          <h2>Ready to schedule your next appointment?</h2>
-          <p>Start in seconds and take control of your healthcare journey.</p>
-          <button className="btn btn-primary btn-lg" onClick={handleAction}>
-            {user ? 'Continue to Dashboard' : 'Get Started Now'}
+          <h2>Build trust from the first click to the final consultation.</h2>
+          <p>Register a patient account, launch a hospital admin workspace, or open your existing dashboard now.</p>
+          <button className="btn btn-primary btn-lg" onClick={() => navigate(user ? roleHome[user.role] : '/login/patient')}>
+            {user ? 'Continue to Dashboard' : 'Open Secure Login'}
           </button>
         </section>
       </main>
 
       <footer className="home-footer">
-        <p>Copyright {new Date().getFullYear()} MediBook. All rights reserved.</p>
+        <p>Copyright {new Date().getFullYear()} PulseCare Nexus. Multi-hospital healthcare management.</p>
       </footer>
     </div>
   );

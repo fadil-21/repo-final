@@ -137,3 +137,135 @@
 .doctor-manage-card { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .dmc-header { display: flex; gap: 14px; align-items: flex-start; }
 .dmc-actions { display: flex; gap: 8px; margin-top: auto; }
+
+.appt-subtext { font-size: 12px; color: var(--teal); margin-top: 4px; }
+.doc-helper { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.doc-meta-wrap { flex-wrap: wrap; }
+.hero-carousel { position: relative; overflow: hidden; margin-bottom: 24px; }
+.hero-carousel-track { display: flex; transition: transform 0.6s var(--motion); }
+.hero-slide {
+  min-width: 100%;
+  padding: 34px 32px 56px;
+  background:
+    radial-gradient(circle at top right, rgba(35,153,255,0.22), transparent 28%),
+    linear-gradient(135deg, rgba(6,16,35,0.95), rgba(9,44,92,0.9) 52%, rgba(17,116,132,0.82));
+  color: white;
+}
+.hero-slide h2 { font-size: clamp(1.8rem, 4vw, 2.9rem); margin-bottom: 10px; max-width: 540px; }
+.hero-slide p { max-width: 560px; color: rgba(255,255,255,0.8); }
+.hero-slide-badge {
+  display: inline-flex;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.hero-slide-actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.hero-dots { position: absolute; left: 32px; bottom: 20px; display: flex; gap: 8px; }
+.hero-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.38);
+  cursor: pointer;
+}
+.hero-dot.active { background: white; }
+.dashboard-top-gap { margin-bottom: 24px; }
+.header-row {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.center-pad { padding: 44px; display: flex; justify-content: center; }
+.section-mini-title { margin-bottom: 16px; }
+.result-caption { margin-bottom: 14px; color: var(--muted); font-size: 14px; }
+.rating-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fff5f8, #fff);
+  border: 1px solid #ffd3e0;
+  margin-bottom: 16px;
+}
+.rating-strip strong { color: #c2185b; }
+.rating-strip small { color: var(--muted); }
+.review-preview {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(247,250,255,0.9);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+.review-preview strong,
+.selected-caption {
+  display: block;
+  color: var(--slate);
+  margin-bottom: 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.panel-pad { padding: 24px; }
+.inline-gap { gap: 12px; }
+.button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.table-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.book-copy { color: var(--muted); margin: 8px 0 20px; }
+.appointment-stack { display: flex; flex-direction: column; gap: 16px; }
+.appt-card-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.appointment-detail-row {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.review-form {
+  margin: 14px 20px 20px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255,255,255,0.85);
+  border: 1px solid var(--border);
+}
+.review-form.submitted {
+  background: #fff5f8;
+  border-color: #ffd3e0;
+  color: #7c2d50;
+}
+.review-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.heart-group { display: flex; gap: 6px; }
+.heart-button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 20px;
+  opacity: 0.35;
+  transition: transform 0.2s var(--motion), opacity 0.2s;
+}
+.heart-button.active,
+.heart-button:hover { opacity: 1; transform: translateY(-1px) scale(1.04); }
+
+@media (max-width: 640px) {
+  .hero-slide { padding: 26px 20px 48px; }
+  .hero-dots { left: 20px; }
+}

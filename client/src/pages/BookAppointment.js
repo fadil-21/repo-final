@@ -1,70 +1,73 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import API from '../utils/api';
 import Icon from '../components/Icon';
 import './BookAppointment.css';
 
-const getToday = () => {
-  const date = new Date();
-  const offsetDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return offsetDate.toISOString().split('T')[0];
-};
+const today = new Date().toISOString().slice(0, 10);
+
+const renderHearts = (count) => '❤️'.repeat(Math.max(1, count || 0));
 
 export default function BookAppointment() {
   const { doctorId } = useParams();
   const navigate = useNavigate();
   const [doctor, setDoctor] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const [notes, setNotes] = useState('');
+  const [symptoms, setSymptoms] = useState('');
+  const [medications, setMedications] = useState('');
+  const [allergies, setAllergies] = useState('');
+  const [medicalHistory, setMedicalHistory] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [nextAvailable, setNextAvailable] = useState(null);
-  const [filterDate, setFilterDate] = useState('');
 
   useEffect(() => {
-    setLoading(true);
     API.get(`/doctors/${doctorId}`)
-      .then(r => setDoctor(r.data))
-      .catch(err => setError(err.response?.data?.message || 'Doctor not found'))
+      .then((response) => setDoctor(response.data))
+      .catch((err) => setError(err.response?.data?.message || 'Doctor not found'))
       .finally(() => setLoading(false));
   }, [doctorId]);
-
-  const today = getToday();
 
   const slotsByDate = useMemo(() => {
     if (!doctor?.availableSlots) return {};
     return doctor.availableSlots
-      .filter(s => s.date >= today)
-      .filter(s => !filterDate || s.date === filterDate)
+      .filter((slot) => slot.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-      .reduce((acc, slot) => {
-        if (!acc[slot.date]) acc[slot.date] = [];
-        acc[slot.date].push(slot);
-        return acc;
+      .reduce((result, slot) => {
+        if (!result[slot.date]) result[slot.date] = [];
+        result[slot.date].push(slot);
+        return result;
       }, {});
-  }, [doctor, filterDate, today]);
-
-  useEffect(() => {
-    if (!selectedSlot) return;
-    const visible = Object.values(slotsByDate).flat().some(slot => slot._id === selectedSlot._id && !slot.isBooked);
-    if (!visible) setSelectedSlot(null);
-  }, [slotsByDate, selectedSlot]);
+  }, [doctor]);
 
   const handleBook = async () => {
-    if (!selectedSlot) { setError('Please select a time slot'); return; }
-    setError('');
-    setNextAvailable(null);
+    if (!selectedSlot) {
+      setError('Please select an available timing first');
+      return;
+    }
+    
+    if (!symptoms.trim()) {
+      setError('Please provide your main symptoms or concerns');
+      return;
+    }
+
+    const compiledNotes = `Symptoms/Concerns: ${symptoms || 'None'}
+Medications: ${medications || 'None'}
+Allergies: ${allergies || 'None'}
+Medical History: ${medicalHistory || 'None'}`;
+
     setSubmitting(true);
+    setError('');
     try {
-      await API.post('/appointments', { doctorId, date: selectedSlot.date, time: selectedSlot.time, notes });
-      setSuccess(`Appointment request sent for ${selectedSlot.date} at ${selectedSlot.time}. The doctor will accept or cancel it.`);
-      setTimeout(() => navigate('/appointments'), 1200);
+      await API.post('/appointments', {
+        doctorId,
+        date: selectedSlot.date,
+        time: selectedSlot.time,
+        notes: compiledNotes
+      });
+      navigate('/appointments');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Booking failed';
-      setError(msg);
-      if (err.response?.data?.nextAvailable) setNextAvailable(err.response.data.nextAvailable);
+      setError(err.response?.data?.message || 'Booking failed');
     } finally {
       setSubmitting(false);
     }
@@ -75,109 +78,106 @@ export default function BookAppointment() {
 
   return (
     <div className="page-wrap">
-      <button className="btn btn-secondary btn-sm" style={{ marginBottom: 20 }} onClick={() => navigate(-1)}>
-        Back
-      </button>
+      <button className="btn btn-secondary btn-sm" style={{ marginBottom: 20 }} onClick={() => navigate(-1)}>Back</button>
 
       <div className="book-layout">
-        <div className="book-sidebar">
-          <div className="card" style={{ padding: 24, position: 'sticky', top: 84 }}>
-            <div className="doc-header" style={{ marginBottom: 20 }}>
-              <div className="doc-avatar" style={{ width: 64, height: 64, fontSize: 26 }}>{doctor.name.charAt(0)}</div>
-              <div>
-                <div className="doc-name">Dr. {doctor.name}</div>
-                <div className="doc-spec">{doctor.specialization}</div>
-              </div>
+        <div className="card" style={{ padding: 28 }}>
+          <h2>Select an available consultation timing</h2>
+          <p className="book-copy">Review the hospital, fee, ratings, and timing before confirming your booking.</p>
+
+          {error && <div className="alert alert-error">{error}</div>}
+
+          {Object.keys(slotsByDate).length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon"><Icon name="calendar" size={30} /></div>
+              <h3>No timings available</h3>
+              <p>This doctor does not have any future timings right now.</p>
             </div>
-            <div className="book-meta">
-              <div className="book-meta-row"><span>Rating</span><strong>{doctor.rating} / 5</strong></div>
-              <div className="book-meta-row"><span>Experience</span><strong>{doctor.experience} years</strong></div>
-              <div className="book-meta-row"><span>Fee</span><strong>Rs. {doctor.consultationFee}</strong></div>
-              {doctor.phone && <div className="book-meta-row"><span>Phone</span><strong>{doctor.phone}</strong></div>}
-            </div>
-            {doctor.bio && (
-              <div style={{ marginTop: 16, padding: '14px', background: 'var(--bg)', borderRadius: 10 }}>
-                <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>{doctor.bio}</p>
+          ) : (
+            Object.entries(slotsByDate).map(([date, slots]) => (
+              <div key={date} className="slot-date-group">
+                <div className="slot-date-label">{date}</div>
+                <div className="slots-grid">
+                  {slots.map((slot) => (
+                    <button
+                      key={slot._id}
+                      className={`slot-btn ${selectedSlot?._id === slot._id ? 'selected' : ''}`}
+                      disabled={slot.isBooked}
+                      onClick={() => setSelectedSlot(slot)}
+                    >
+                      {slot.time}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
+            ))
+          )}
+
+          <div style={{ marginTop: '32px', marginBottom: '24px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
+            <h3 style={{ fontSize: '18px', marginBottom: '16px' }}>Pre-Consultation Questionnaire</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '13px', marginBottom: '20px' }}>Please answer these questions so the doctor can review your case before the consultation.</p>
+            
+            <div className="form-group">
+              <label>What are your main symptoms or concerns? <span style={{ color: 'var(--red)' }}>*</span></label>
+              <textarea className="form-control" rows={3} placeholder="E.g., headache for 3 days, fever, stomach pain..." value={symptoms} onChange={(event) => setSymptoms(event.target.value)} required />
+            </div>
+            
+            <div className="form-group">
+              <label>Are you currently taking any medications?</label>
+              <input className="form-control" placeholder="E.g., Paracetamol, Lisinopril, none" value={medications} onChange={(event) => setMedications(event.target.value)} />
+            </div>
+            
+            <div className="form-group">
+              <label>Do you have any drug or food allergies?</label>
+              <input className="form-control" placeholder="E.g., Penicillin, Peanuts, none" value={allergies} onChange={(event) => setAllergies(event.target.value)} />
+            </div>
+            
+            <div className="form-group">
+              <label>Past medical history or surgeries</label>
+              <textarea className="form-control" rows={2} placeholder="E.g., Appendectomy in 2015, Diabetes, none" value={medicalHistory} onChange={(event) => setMedicalHistory(event.target.value)} />
+            </div>
           </div>
+
+          <button className="btn btn-primary btn-lg auth-full" disabled={submitting || !selectedSlot} onClick={handleBook}>
+            {submitting ? 'Confirming...' : `Book for Rs. ${doctor.consultationFee}`}
+          </button>
         </div>
 
-        <div className="book-main">
-          <div className="card" style={{ padding: 28 }}>
-            <h2 style={{ marginBottom: 6 }}>Select a Time Slot</h2>
-            <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 24 }}>Choose your preferred date and time.</p>
-
-            <div className="form-group" style={{ maxWidth: 220 }}>
-              <label>Filter by Date</label>
-              <input className="form-control" type="date" min={today} value={filterDate}
-                onChange={e => setFilterDate(e.target.value)} />
+        <div className="card" style={{ padding: 24, position: 'sticky', top: 88 }}>
+          <div className="doc-header">
+            <div className="doc-avatar">{doctor.gender === 'male' ? '👨' : '👩'}</div>
+            <div>
+              <div className="doc-name">Dr. {doctor.name}</div>
+              <div className="doc-spec">{doctor.specialization}</div>
+              <div className="doc-helper">{doctor.doctorUserId}</div>
             </div>
+          </div>
 
-            {error && (
-              <div className="alert alert-error">
-                {error}
-                {nextAvailable && (
-                  <div style={{ marginTop: 8 }}>
-                    Next available: <strong>{nextAvailable.date} at {nextAvailable.time}</strong>
-                    <button className="btn btn-sm btn-primary" style={{ marginLeft: 10 }}
-                      onClick={() => { setSelectedSlot(nextAvailable); setError(''); }}>
-                      Select
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            {success && <div className="alert alert-success">{success}</div>}
+          <div className="book-meta">
+            <div className="book-meta-row"><span>Hospital</span><strong>{doctor.hospitalId?.name}</strong></div>
+            <div className="book-meta-row"><span>Address</span><strong>{doctor.hospitalId?.address}</strong></div>
+            <div className="book-meta-row"><span>Pincode</span><strong>{doctor.hospitalId?.pincode}</strong></div>
+            <div className="book-meta-row"><span>Consultation fee</span><strong>Rs. {doctor.consultationFee}</strong></div>
+            <div className="book-meta-row"><span>Experience</span><strong>{doctor.experience} years</strong></div>
+            <div className="book-meta-row"><span>Ratings</span><strong>{renderHearts(Math.round(doctor.averageRating || 0))} {(doctor.averageRating || 0).toFixed(1)}</strong></div>
+          </div>
 
-            {Object.keys(slotsByDate).length === 0 ? (
-              <div className="empty-state" style={{ padding: '40px 0' }}>
-                <div className="empty-icon"><Icon name="calendar" size={30} /></div>
-                <h3>No available slots</h3>
-                <p>{filterDate ? 'No slots on this date. Try another date.' : 'No upcoming slots available for this doctor.'}</p>
-                {filterDate && <button className="btn btn-secondary" style={{ marginTop: 12 }} onClick={() => setFilterDate('')}>Show all dates</button>}
+          {selectedSlot && (
+            <div className="selected-summary">
+              <div className="selected-info">
+                <div className="selected-caption">Selected timing</div>
+                <div style={{ fontWeight: 700 }}>{selectedSlot.date} · {selectedSlot.time}</div>
               </div>
+            </div>
+          )}
+
+          <div className="review-preview">
+            <strong>Patient feedback</strong>
+            {doctor.reviews?.length ? (
+              <p>"{doctor.reviews[doctor.reviews.length - 1].comment || 'Patients appreciate this doctor.'}"</p>
             ) : (
-              Object.entries(slotsByDate).map(([date, slots]) => (
-                <div key={date} className="slot-group">
-                  <div className="slot-date-label">
-                    {new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                  </div>
-                  <div className="slot-grid">
-                    {slots.map(slot => (
-                      <button key={slot._id}
-                        className={`slot-btn ${slot.isBooked ? 'booked' : ''} ${selectedSlot?._id === slot._id ? 'selected' : ''}`}
-                        disabled={slot.isBooked}
-                        title={slot.isBooked ? 'Already booked' : 'Available'}
-                        onClick={() => { if (!slot.isBooked) { setSelectedSlot(slot); setError(''); } }}>
-                        {slot.time}
-                        {slot.isBooked && <span className="slot-state">Booked</span>}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))
+              <p>No patient comments yet.</p>
             )}
-
-            {selectedSlot && (
-              <div className="selected-summary">
-                <div className="selected-info">
-                  <div style={{ fontSize: 13, color: 'var(--muted)' }}>Selected Slot</div>
-                  <div style={{ fontWeight: 600 }}>{selectedSlot.date} at {selectedSlot.time}</div>
-                </div>
-              </div>
-            )}
-
-            <div className="form-group" style={{ marginTop: 20 }}>
-              <label>Notes (optional)</label>
-              <textarea className="form-control" rows={3} placeholder="Describe your symptoms or reason for visit..."
-                value={notes} onChange={e => setNotes(e.target.value)} />
-            </div>
-
-            <button className="btn btn-primary btn-lg" style={{ width: '100%' }}
-              onClick={handleBook} disabled={submitting || !selectedSlot}>
-              {submitting ? 'Booking...' : `Confirm Appointment${selectedSlot ? ` - Rs. ${doctor.consultationFee}` : ''}`}
-            </button>
           </div>
         </div>
       </div>

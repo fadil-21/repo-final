@@ -1,40 +1,35 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import ChatAssistant from './components/ChatAssistant';
+import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import PatientDashboard from './pages/PatientDashboard';
 import DoctorList from './pages/DoctorList';
 import BookAppointment from './pages/BookAppointment';
 import MyAppointments from './pages/MyAppointments';
+import DoctorDashboard from './pages/DoctorDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import ManageDoctors from './pages/ManageDoctors';
 import AdminAppointments from './pages/AdminAppointments';
 import ManagePatients from './pages/ManagePatients';
-import DoctorDashboard from './pages/DoctorDashboard';
-import Home from './pages/Home';
 import './App.css';
 
 const roleHome = {
   patient: '/dashboard',
   doctor: '/doctor',
-  admin: '/admin',
+  admin: '/admin'
 };
 
-const ProtectedRoute = ({ children, role }) => {
+function ProtectedRoute({ children, role }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="loading-screen"><div className="pulse-loader"></div></div>;
-  if (!user) return <Navigate to="/login" />;
-  if (role && user.role !== role) return <Navigate to="/" />;
+  if (!user) return <Navigate to="/login/patient" replace />;
+  if (role && user.role !== role) return <Navigate to={roleHome[user.role] || '/dashboard'} replace />;
   return children;
-};
-
-const HomeRedirect = () => {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" />;
-  return <Navigate to={roleHome[user.role] || '/dashboard'} />;
-};
+}
 
 function AppRoutes() {
   const { user } = useAuth();
@@ -48,42 +43,48 @@ function AppRoutes() {
       '.card',
       '.doctor-card',
       '.quick-card',
-      '.appt-card'
+      '.appt-card',
+      '.feature-panel',
+      '.hero-card'
     ].join(',');
 
     const elements = Array.from(document.querySelectorAll(selector));
     if (!('IntersectionObserver' in window)) {
-      elements.forEach(el => el.classList.add('reveal-visible'));
+      elements.forEach((element) => element.classList.add('reveal-visible'));
       return undefined;
     }
 
     const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
+      entries.forEach((entry) => {
         if (entry.isIntersecting) {
           entry.target.classList.add('reveal-visible');
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+    }, { threshold: 0.12, rootMargin: '0px 0px -32px 0px' });
 
-    elements.forEach((el, index) => {
-      el.classList.remove('reveal-visible');
-      el.classList.add('reveal-on-scroll');
-      el.style.setProperty('--reveal-delay', `${Math.min(index % 8, 6) * 45}ms`);
-      observer.observe(el);
+    elements.forEach((element, index) => {
+      element.classList.remove('reveal-visible');
+      element.classList.add('reveal-on-scroll');
+      element.style.setProperty('--reveal-delay', `${Math.min(index % 7, 6) * 40}ms`);
+      observer.observe(element);
     });
 
     return () => observer.disconnect();
   }, [location.pathname]);
 
+  const showShell = user && location.pathname !== '/';
+  const hideAssistant = location.pathname.startsWith('/login') || location.pathname.startsWith('/register');
+
   return (
     <>
-      {user && location.pathname !== '/' && <Navbar />}
+      {showShell && <Navbar />}
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Navigate to="/login/patient" replace />} />
         <Route path="/login/:role" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<Navigate to="/register/patient" replace />} />
+        <Route path="/register/:mode" element={<Register />} />
         <Route path="/dashboard" element={<ProtectedRoute role="patient"><PatientDashboard /></ProtectedRoute>} />
         <Route path="/doctors" element={<ProtectedRoute role="patient"><DoctorList /></ProtectedRoute>} />
         <Route path="/book/:doctorId" element={<ProtectedRoute role="patient"><BookAppointment /></ProtectedRoute>} />
@@ -94,6 +95,7 @@ function AppRoutes() {
         <Route path="/admin/appointments" element={<ProtectedRoute role="admin"><AdminAppointments /></ProtectedRoute>} />
         <Route path="/admin/patients" element={<ProtectedRoute role="admin"><ManagePatients /></ProtectedRoute>} />
       </Routes>
+      {!hideAssistant && <ChatAssistant />}
     </>
   );
 }

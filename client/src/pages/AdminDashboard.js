@@ -7,96 +7,119 @@ import './Dashboard.css';
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [recentAppointments, setRecentAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       API.get('/appointments/stats'),
       API.get('/appointments?limit=5')
-    ]).then(([s, a]) => {
-      setStats(s.data);
-      setRecentAppointments(a.data.appointments || []);
-    }).catch(console.error).finally(() => setLoading(false));
+    ]).then(([statsResponse, appointmentsResponse]) => {
+      setStats(statsResponse.data);
+      setRecentAppointments(appointmentsResponse.data.appointments || []);
+    }).catch(console.error);
   }, []);
 
-  if (loading) return <div className="loading-screen"><div className="pulse-loader"></div></div>;
+  if (!stats) return <div className="loading-screen"><div className="pulse-loader"></div></div>;
 
   const statItems = [
-    { label: 'Total Patients', value: stats?.totalPatients ?? '-', icon: 'users', color: '#e8f2ff', accent: '#0057c2' },
-    { label: 'Total Doctors', value: stats?.totalDoctors ?? '-', icon: 'doctor', color: '#ecfdf5', accent: '#047857' },
-    { label: 'Total Appointments', value: stats?.totalAppointments ?? '-', icon: 'clipboard', color: '#fff7ed', accent: '#c2410c' },
-    { label: 'Active Bookings', value: stats?.activeBookings ?? '-', icon: 'calendar', color: '#eff6ff', accent: '#1d4ed8' },
-    { label: 'Cancelled Today', value: stats?.cancelledToday ?? '-', icon: 'x', color: '#fef2f2', accent: '#b91c1c' },
+    { label: 'Total patients', value: stats.totalPatients, icon: 'users', style: { background: '#e8f2ff', color: '#0b68c9' } },
+    { label: 'Total doctors', value: stats.totalDoctors, icon: 'doctor', style: { background: '#ecfdf5', color: '#0f8a4d' } },
+    { label: 'Appointments', value: stats.totalAppointments, icon: 'clipboard', style: { background: '#fff7ed', color: '#c2410c' } },
+    { label: 'Active bookings', value: stats.activeBookings, icon: 'calendar', style: { background: '#eef2ff', color: '#4338ca' } },
+    { label: 'Cancelled today', value: stats.cancelledToday, icon: 'x', style: { background: '#fef2f2', color: '#b91c1c' } }
   ];
 
   return (
     <div className="page-wrap">
       <div className="page-header">
-        <h1>Admin Dashboard</h1>
-        <p>Overview of the clinic's operations</p>
+        <h1>Hospital admin dashboard</h1>
+        <p>Monitor bookings, doctor performance, and operational flow for your hospital only.</p>
       </div>
 
       <div className="admin-stats">
-        {statItems.map(s => (
-          <div key={s.label} className="stat-card card">
-            <div className="stat-icon" style={{ background: s.color, color: s.accent }}>
-              <Icon name={s.icon} size={22} />
-            </div>
-            <div className="stat-value" style={{ color: s.accent }}>{s.value}</div>
-            <div className="stat-label">{s.label}</div>
+        {statItems.map((item) => (
+          <div key={item.label} className="stat-card card">
+            <div className="stat-icon" style={item.style}><Icon name={item.icon} size={22} /></div>
+            <div className="stat-value">{item.value}</div>
+            <div className="stat-label">{item.label}</div>
           </div>
         ))}
       </div>
 
-      <div className="grid-2" style={{ marginBottom: 24 }}>
+      <div className="grid-2 dashboard-top-gap">
         <Link to="/admin/doctors" className="admin-quick-card card">
-          <div className="aqc-icon" style={{ background: '#ecfdf5', color: '#047857' }}><Icon name="doctor" size={24} /></div>
+          <div className="aqc-icon" style={{ background: '#ecfdf5', color: '#0f8a4d' }}><Icon name="doctor" size={24} /></div>
           <div>
-            <h3>Manage Doctors</h3>
-            <p>Add, edit, or remove doctors and set their availability</p>
+            <h3>Manage doctors</h3>
+            <p>Add doctors, generate doctor IDs, and manage timings securely.</p>
           </div>
           <span className="aqc-arrow">→</span>
         </Link>
         <Link to="/admin/appointments" className="admin-quick-card card">
-          <div className="aqc-icon" style={{ background: '#e8f2ff', color: '#0057c2' }}><Icon name="calendar" size={24} /></div>
+          <div className="aqc-icon" style={{ background: '#e8f2ff', color: '#0b68c9' }}><Icon name="calendar" size={24} /></div>
           <div>
-            <h3>View Appointments</h3>
-            <p>Monitor all bookings, cancel or complete them</p>
+            <h3>View appointments</h3>
+            <p>Track appointment flow, payment status, and hospital demand trends.</p>
           </div>
           <span className="aqc-arrow">→</span>
         </Link>
       </div>
 
-      <div className="card">
-        <div className="card-header" style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3>Recent Appointments</h3>
-          <Link to="/admin/appointments" className="btn btn-secondary btn-sm">View All</Link>
-        </div>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Doctor</th>
-                <th>Date</th>
-                <th>Time</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentAppointments.length === 0 ? (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>No appointments yet</td></tr>
-              ) : recentAppointments.map(a => (
-                <tr key={a._id}>
-                  <td><div style={{ fontWeight: 500 }}>{a.patientId?.name}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{a.patientId?.email}</div></td>
-                  <td><div style={{ fontWeight: 500 }}>Dr. {a.doctorId?.name}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{a.doctorId?.specialization}</div></td>
-                  <td>{a.date}</td>
-                  <td>{a.time}</td>
-                  <td><span className={`badge badge-${a.status}`}>{a.status}</span></td>
+      <div className="grid-2 dashboard-top-gap">
+        <div className="card panel-pad">
+          <h3>Doctor revenue analytics</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Doctor</th>
+                  <th>Daily</th>
+                  <th>Monthly</th>
+                  <th>Overall</th>
+                  <th>Hearts</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {stats.revenueByDoctor?.map((doctor) => (
+                  <tr key={doctor._id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>Dr. {doctor.name}</div>
+                      <div className="table-sub">{doctor.doctorUserId}</div>
+                    </td>
+                    <td>Rs. {doctor.daily}</td>
+                    <td>Rs. {doctor.monthly}</td>
+                    <td>Rs. {doctor.overall}</td>
+                    <td>{doctor.averageRating?.toFixed(1) || '0.0'} · {doctor.totalRatings || 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card panel-pad">
+          <h3>Recent appointments</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentAppointments.map((appointment) => (
+                  <tr key={appointment._id}>
+                    <td>{appointment.patientId?.name}</td>
+                    <td>Dr. {appointment.doctorId?.name}</td>
+                    <td>{appointment.date} · {appointment.time}</td>
+                    <td><span className={`badge badge-${appointment.status}`}>{appointment.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
